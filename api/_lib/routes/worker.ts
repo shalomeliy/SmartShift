@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { open, randomToken, seal } from '../crypto.js'
 import { addDays, hoursOf, israelDay, makeFeedToken, type ShiftHours } from '../calendarFeed.js'
 import { Drive, teamToken } from '../drive.js'
@@ -19,11 +19,12 @@ import { readForm } from './calendar.js'
 //
 // GET  /api/worker?c=<code>            public: { workers: [{ id, name }] } (404 when the link is closed or the portal is off)
 // GET  /api/worker                     the worker's cookie: { status, firstName, shifts }
-// POST /api/worker { action: 'claim', code, workerId }          public: picks a name
+// POST /api/worker { action: 'claim', code, workerId, pin }     public: picks a name; pin = the worker's entry code
+//                                                               (6 digits from the manager, used once; not needed on the phone that already holds the name)
 // POST /api/worker { action: 'seen', shiftId, mark }            the worker's cookie
 // POST /api/worker { action: 'subscribe' }                      the worker's cookie: { token } for their calendar app
 // POST /api/worker { action: 'leave' }                          the worker's cookie: this phone lets go of the name
-// POST /api/worker { action: 'devices' | 'approve' | 'reject' | 'disconnect' }   signed-in managers
+// POST /api/worker { action: 'devices' | 'codes' | 'new-code' | 'approve' | 'reject' | 'disconnect' }   signed-in managers
 //
 // Security (security-expert review 2026-12-25): the team and the worker come from the sealed cookie and the store, never
 // from a request value; every POST needs the app's own Origin; the cookie is checked against the store on every request
@@ -36,6 +37,30 @@ const PEND_SECONDS = 2 * 86_400
 const SEEN_SECONDS = 90 * 86_400
 const DAYS_AHEAD = 14
 const MAX_SEEN = 200
+const CODE_SECONDS = 7 * 86_400 // an entry code that nobody used stops working after a week
+
+/** A worker's entry code (2026-12-27): six digits the manager gives the worker, typed once to take the name. It is kept
+ *  sealed (the manager sees it), checked here on the server, and used up by the first right try or by a new code. */
+interface EntryCode {
+  c: string
+  at: number
+}
+const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
+async function readCode(env: Env, keys: ReturnType<typeof teamKeys>, workerId: string): Promise<EntryCode | null> {
+  const rec = await open<EntryCode>(env.sessionKey, await kv.get(env, keys.wCode(workerId)))
+  return rec && typeof rec.c === 'string' && Date.now() - rec.at < CODE_SECONDS * 1000 ? rec : null
+}
+async function makeCode(env: Env, keys: ReturnType<typeof teamKeys>, workerId: string): Promise<EntryCode> {
+  const rec = { c: newCode(), at: Date.now() }
+  await kv.set(env, keys.wCode(workerId), await seal(env.sessionKey, rec), CODE_SECONDS)
+  return rec
+}
+export function sameCode(typed: unknown, real: string): boolean {
+  if (typeof typed !== 'string') return false
+  const a = Buffer.from(typed.replace(/\s/g, ''))
+  const b = Buffer.from(real)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
 
 interface Cookie {
   k: 'wrk'
@@ -244,12 +269,22 @@ export const POST = guarded(async (req: Request) => {
     const list = await activeWorkers(env, teamId)
     const worker = typeof body.workerId === 'string' ? list?.find((w) => w.id === body.workerId) : undefined
     if (!worker) return json({ reason: 'unknown-worker' }, 404)
-    const device = randomToken(18)
-    const made = async (d: string) => setCookie(WORKER_COOKIE, await seal(env.sessionKey, { k: 'wrk', t: teamId, w: worker.id, d, e: form.epoch } satisfies Cookie), COOKIE_DAYS * 86_400)
-    // A phone that already holds this name keeps it (pressing the same name again on it).
+    // A phone that already holds this name keeps it without a code (pressing the same name again on it).
     const mine = await open<Cookie>(env.sessionKey, readCookie(req, WORKER_COOKIE))
     const held = await readDevice(env, keys, worker.id)
-    if (mine && mine.k === 'wrk' && mine.t === teamId && mine.w === worker.id && held && held.d === mine.d) return json({ ok: true, status: 'in', firstName: worker.firstName }, 200, [await made(mine.d)])
+    const sameHolder = Boolean(mine && mine.k === 'wrk' && mine.t === teamId && mine.w === worker.id && held && held.d === mine.d)
+    if (!sameHolder) {
+      // Anyone else needs the name's entry code, checked here. Every try is counted, so six digits cannot be guessed.
+      if (await overLimit(env, 'wClaimPin', `${teamId}:${worker.id}`)) return json({ reason: 'too-many' }, 429)
+      const real = await readCode(env, keys, worker.id)
+      if (!real) return json({ reason: 'no-code' }, 403)
+      if (!sameCode(body.pin, real.c)) return json({ reason: 'bad-code' }, 403)
+      // Used up: the next phone needs a new one from the manager.
+      await kv.del(env, keys.wCode(worker.id))
+    }
+    const device = randomToken(18)
+    const made = async (d: string) => setCookie(WORKER_COOKIE, await seal(env.sessionKey, { k: 'wrk', t: teamId, w: worker.id, d, e: form.epoch } satisfies Cookie), COOKIE_DAYS * 86_400)
+    if (sameHolder && mine) return json({ ok: true, status: 'in', firstName: worker.firstName }, 200, [await made(mine.d)])
     // The first phone to ask holds the name (set only if nobody does yet, then read back whose it is).
     await kv.setNew(env, keys.wDev(worker.id), await seal(env.sessionKey, { d: device, at: Date.now() } satisfies Device), DEV_SECONDS)
     const now = await readDevice(env, keys, worker.id)
@@ -314,6 +349,17 @@ export const POST = guarded(async (req: Request) => {
         }),
       )
       return json({ devices: rows.filter((r): r is NonNullable<typeof r> => r !== null).sort((a, b) => a.name.localeCompare(b.name, 'he')) })
+    }
+    case 'codes': {
+      // Every active worker's entry code (made now when there is none), for the manager to pass on.
+      const all = (await activeWorkers(env, teamId)) ?? []
+      const rows = await Promise.all(all.map(async (w) => ({ workerId: w.id, name: nameOf(w), code: (await readCode(env, keys, w.id) ?? (await makeCode(env, keys, w.id))).c })))
+      return json({ codes: rows.filter((r) => r.name).sort((a, b) => a.name.localeCompare(b.name, 'he')) })
+    }
+    case 'new-code': {
+      const all = await activeWorkers(env, teamId)
+      if (!all?.some((w) => w.id === workerId)) return json({ reason: 'unknown-worker' }, 404)
+      return json({ ok: true, code: (await makeCode(env, keys, workerId)).c })
     }
     case 'approve': {
       const pend = await open<Pending>(env.sessionKey, await kv.get(env, keys.wPend(workerId)))

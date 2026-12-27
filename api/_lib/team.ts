@@ -67,6 +67,7 @@ export function teamKeys(id: string) {
       wConn: KEYS.wConn,
       wLast: KEYS.wLast,
       wSeen: KEYS.wSeen,
+      wCode: KEYS.wCode,
       apiKeys: KEYS.apiKeys,
       apiLog: KEYS.apiLog,
     }
@@ -90,6 +91,7 @@ export function teamKeys(id: string) {
     wConn: t('w:conn'),
     wLast: (workerId: string) => t(`w:last:${workerId}`),
     wSeen: (workerId: string) => t(`w:seen:${workerId}`),
+    wCode: (workerId: string) => t(`w:code:${workerId}`),
     apiKeys: t('apikeys'),
     apiLog: t('api-log'),
   }

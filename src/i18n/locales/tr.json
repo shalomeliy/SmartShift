@@ -1856,5 +1856,14 @@
  "יש לך כבר הרבה בקשות שממתינות למנהל. חכה שיטפל בהן.": "Yöneticinin onayını bekleyen birçok talebin var. Bunlar sonuçlanana kadar bekle.",
  "לשבוע {v} עד {v2}": "{v} ile {v2} haftası için",
  "ממתין למנהל": "Yöneticiyi bekliyor",
- "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Yöneticiye gönderildi. Onaylayana kadar burada beklemede görünür."
+ "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Yöneticiye gönderildi. Onaylayana kadar burada beklemede görünür.",
+ "אין לשם הזה קוד פעיל. בקש מהמנהל קוד חדש.": "Bu isim için etkin bir kod yok. Yöneticiden yeni bir kod isteyin.",
+ "הקוד לא נכון. בדוק מול המנהל.": "Kod yanlış. Yöneticiyle kontrol edin.",
+ "כל עובד מקבל ממך קוד כניסה אישי בן 6 ספרות (בפתיחת הפורטל, \"קודי כניסה לעובדים\"). הוא מקליד אותו פעם אחת כדי לתפוס את השם שלו. הקוד נפסל אחרי שימוש, אחרי \"קוד חדש\" או אחרי שבוע, וצריך לשלוח אותו לכל עובד בנפרד.": "Her çalışan sizden 6 haneli kişisel bir giriş kodu alır (portal açıkken, \"Çalışanların giriş kodları\"). Adını almak için bunu bir kez yazar. Kod kullanıldıktan, \"Yeni kod\" verildikten veya bir hafta geçtikten sonra geçersiz olur ve her çalışana ayrı ayrı gönderilmelidir.",
+ "כל עובד מקליד את הקוד שלו פעם אחת כדי לתפוס את השם. הקוד נפסל אחרי שימוש, אחרי קוד חדש, או אחרי שבוע. שלח לכל עובד את הקוד שלו בנפרד, לא בקבוצה.": "Her çalışan adını almak için kodunu bir kez yazar. Kod kullanıldıktan, yeni kod verildikten veya bir hafta geçtikten sonra geçersiz olur. Her çalışana kendi kodunu gönderin, grubu değil.",
+ "כניסה": "Giriş",
+ "לא אני, חזרה לרשימה": "Ben değilim, listeye dön",
+ "קוד חדש": "Yeni kod",
+ "קוד כניסה בן 6 ספרות, מהמנהל": "6 haneli giriş kodu, yöneticiden",
+ "קודי כניסה לעובדים": "Çalışanların giriş kodları"
 }

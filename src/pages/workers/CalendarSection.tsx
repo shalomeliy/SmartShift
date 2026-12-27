@@ -4,7 +4,7 @@ import { CalendarPlus, Copy, Loader2, MessageCircle, Share2 } from 'lucide-react
 import { Sheet } from '../../components/Sheet'
 import { whatsappLink } from '../../lib/report'
 import { calendarLinkUrl, calendarMessage, closeCalendarLink, openCalendarLink, openPortal, renewCalendarLink } from '../../lib/workerCalendar'
-import { decideDevice, listDevices, portalMessage, portalUrl } from '../../lib/workerPortal'
+import { decideDevice, listCodes, listDevices, portalMessage, portalUrl, renewCode } from '../../lib/workerPortal'
 import { tx } from '../../i18n'
 
 // The manager's side of the workers' calendar link: the link to send to the group. The workers' calendars
@@ -167,12 +167,30 @@ function PortalDevices() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['portalDevices'] }),
   })
   const rows = list.data?.devices ?? []
+  const codes = useQuery({ queryKey: ['portalCodes'], queryFn: listCodes })
+  const renew = useMutation({ mutationFn: renewCode, onSuccess: () => void qc.invalidateQueries({ queryKey: ['portalCodes'] }) })
   const button = 'min-h-10 rounded-lg border px-3 text-sm disabled:opacity-50'
   return (
     <section className="space-y-2 rounded-xl border border-slate-800 p-3" aria-label={tx('מכשירי העובדים')}>
       <p className="text-sm font-medium text-slate-200">{tx('הפורטל פתוח. מכשירי העובדים:')}</p>
       {list.isError && <p role="alert" className="text-sm text-red-300">{(list.error as Error).message}</p>}
       {list.isSuccess && rows.length === 0 && <p className="text-sm text-slate-400">{tx('עוד אף עובד לא נכנס.')}</p>}
+      <details className="rounded-lg border border-slate-800 p-2">
+        <summary className="min-h-10 cursor-pointer text-sm font-medium text-slate-200">{tx('קודי כניסה לעובדים')}</summary>
+        <p className="py-1 text-xs text-slate-400">{tx('כל עובד מקליד את הקוד שלו פעם אחת כדי לתפוס את השם. הקוד נפסל אחרי שימוש, אחרי קוד חדש, או אחרי שבוע. שלח לכל עובד את הקוד שלו בנפרד, לא בקבוצה.')}</p>
+        {codes.isError && <p role="alert" className="text-sm text-red-300">{(codes.error as Error).message}</p>}
+        <ul className="space-y-1">
+          {(codes.data?.codes ?? []).map((c) => (
+            <li key={c.workerId} className="flex items-center justify-between gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate">{c.name}</span>
+              <span dir="ltr" className="font-mono text-base tracking-widest text-sky-300">{c.code}</span>
+              <button type="button" disabled={renew.isPending} onClick={() => renew.mutate(c.workerId)} className={`${button} border-slate-700 text-slate-300`}>
+                {tx('קוד חדש')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={r.workerId} className={`space-y-1 rounded-lg border p-2 ${r.pendingLabel ? 'border-amber-500/50' : 'border-slate-800'}`}>

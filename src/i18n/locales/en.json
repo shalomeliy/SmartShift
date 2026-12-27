@@ -1856,5 +1856,14 @@
  "יש לך כבר הרבה בקשות שממתינות למנהל. חכה שיטפל בהן.": "You already have many requests waiting for the manager. Wait until they are handled.",
  "לשבוע {v} עד {v2}": "For the week {v} to {v2}",
  "ממתין למנהל": "Waiting for the manager",
- "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Sent to the manager. It shows here as waiting until they approve."
+ "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Sent to the manager. It shows here as waiting until they approve.",
+ "אין לשם הזה קוד פעיל. בקש מהמנהל קוד חדש.": "This name has no active code. Ask the manager for a new code.",
+ "הקוד לא נכון. בדוק מול המנהל.": "Wrong code. Check with the manager.",
+ "כל עובד מקבל ממך קוד כניסה אישי בן 6 ספרות (בפתיחת הפורטל, \"קודי כניסה לעובדים\"). הוא מקליד אותו פעם אחת כדי לתפוס את השם שלו. הקוד נפסל אחרי שימוש, אחרי \"קוד חדש\" או אחרי שבוע, וצריך לשלוח אותו לכל עובד בנפרד.": "Each worker gets a personal 6-digit entry code from you (when the portal is open, \"Entry codes for workers\"). They type it once to take their name. The code stops working after use, after \"New code\", or after a week, and must be sent to each worker separately.",
+ "כל עובד מקליד את הקוד שלו פעם אחת כדי לתפוס את השם. הקוד נפסל אחרי שימוש, אחרי קוד חדש, או אחרי שבוע. שלח לכל עובד את הקוד שלו בנפרד, לא בקבוצה.": "Each worker types their code once to take their name. The code stops working after use, after a new code, or after a week. Send each worker their own code, not in the group.",
+ "כניסה": "Enter",
+ "לא אני, חזרה לרשימה": "Not me, back to the list",
+ "קוד חדש": "New code",
+ "קוד כניסה בן 6 ספרות, מהמנהל": "6-digit entry code, from the manager",
+ "קודי כניסה לעובדים": "Entry codes for workers"
 }

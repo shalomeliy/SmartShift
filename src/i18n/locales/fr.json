@@ -1856,5 +1856,14 @@
  "יש לך כבר הרבה בקשות שממתינות למנהל. חכה שיטפל בהן.": "Vous avez déjà beaucoup de demandes en attente du responsable. Attendez qu'elles soient traitées.",
  "לשבוע {v} עד {v2}": "Pour la semaine du {v} au {v2}",
  "ממתין למנהל": "En attente du responsable",
- "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Envoyé au responsable. Ça s'affiche ici comme en attente jusqu'à son approbation."
+ "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Envoyé au responsable. Ça s'affiche ici comme en attente jusqu'à son approbation.",
+ "אין לשם הזה קוד פעיל. בקש מהמנהל קוד חדש.": "Ce nom n'a pas de code actif. Demandez un nouveau code au responsable.",
+ "הקוד לא נכון. בדוק מול המנהל.": "Code incorrect. Vérifiez auprès du responsable.",
+ "כל עובד מקבל ממך קוד כניסה אישי בן 6 ספרות (בפתיחת הפורטל, \"קודי כניסה לעובדים\"). הוא מקליד אותו פעם אחת כדי לתפוס את השם שלו. הקוד נפסל אחרי שימוש, אחרי \"קוד חדש\" או אחרי שבוע, וצריך לשלוח אותו לכל עובד בנפרד.": "Chaque employé reçoit de vous un code d'accès personnel à 6 chiffres (portail ouvert, « Codes d'accès des employés »). Il le saisit une seule fois pour prendre son nom. Le code cesse de fonctionner après usage, après « Nouveau code » ou après une semaine, et doit être envoyé à chaque employé séparément.",
+ "כל עובד מקליד את הקוד שלו פעם אחת כדי לתפוס את השם. הקוד נפסל אחרי שימוש, אחרי קוד חדש, או אחרי שבוע. שלח לכל עובד את הקוד שלו בנפרד, לא בקבוצה.": "Chaque employé saisit son code une seule fois pour prendre son nom. Le code cesse de fonctionner après usage, après un nouveau code ou après une semaine. Envoyez à chaque employé son propre code, pas dans le groupe.",
+ "כניסה": "Entrer",
+ "לא אני, חזרה לרשימה": "Ce n'est pas moi, retour à la liste",
+ "קוד חדש": "Nouveau code",
+ "קוד כניסה בן 6 ספרות, מהמנהל": "Code d'accès à 6 chiffres, donné par le responsable",
+ "קודי כניסה לעובדים": "Codes d'accès des employés"
 }

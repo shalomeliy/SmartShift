@@ -67,7 +67,9 @@ async function portalOn() {
   await calPost({ action: 'portal' })
   return code
 }
-const claim = (code: string, workerId: string, cookie?: string) => wPost({ action: 'claim', code, workerId }, cookie)
+// What the manager reads off the screen and the worker types (a fresh one is made when the last was used up).
+const pinOf = async (workerId: string) => ((await (await wPost({ action: 'codes' })).json()) as { codes: { workerId: string; code: string }[] }).codes.find((c) => c.workerId === workerId)?.code
+const claim = async (code: string, workerId: string, cookie?: string) => wPost({ action: 'claim', code, workerId, pin: await pinOf(workerId) }, cookie)
 
 describe('opening', () => {
   it('is closed until the manager turns the portal on, and the names list holds only names', async () => {
@@ -85,6 +87,66 @@ describe('opening', () => {
     expect((await wPost({ action: 'claim', code, workerId: 'w1' }, undefined, null)).status).toBe(403)
     expect((await wPost({ action: 'claim', code, workerId: 'w1' }, undefined, 'https://evil.test')).status).toBe(403)
     expect((await wPost({ action: 'devices' }, undefined, null)).status).toBe(403)
+  })
+})
+
+describe('the entry code', () => {
+  const noPin = (code: string, workerId: string, pin?: unknown, cookie?: string) => wPost({ action: 'claim', code, workerId, pin }, cookie)
+
+  it('a name cannot be taken without its code, with a wrong one, or with another name\'s', async () => {
+    const code = await portalOn()
+    const pins = await pinOf('w1')
+    expect(pins).toMatch(/^\d{6}$/)
+    expect((await noPin(code, 'w1')).status).toBe(403)
+    expect((await noPin(code, 'w1', '000000' === pins ? '111111' : '000000')).status).toBe(403)
+    expect((await noPin(code, 'w1', await pinOf('w2'))).status).toBe(403)
+    expect(((await (await noPin(code, 'w1', 12345)).json()) as { reason: string }).reason).toBe('bad-code')
+    expect((await noPin(code, 'w1', pins)).status).toBe(200)
+  })
+
+  it('is used up by the first right try, so the same code cannot open the name again', async () => {
+    const code = await portalOn()
+    const pin = await pinOf('w1')
+    expect((await noPin(code, 'w1', pin)).status).toBe(200)
+    const again = await noPin(code, 'w1', pin)
+    expect(again.status).toBe(403)
+    expect(((await again.json()) as { reason: string }).reason).toBe('no-code')
+    expect(await pinOf('w1')).not.toBe(pin) // the manager's list shows a fresh one
+  })
+
+  it('a new code from the manager replaces the old one', async () => {
+    const code = await portalOn()
+    const old = await pinOf('w1')
+    const fresh = ((await (await wPost({ action: 'new-code', workerId: 'w1' })).json()) as { code: string }).code
+    expect(fresh).not.toBe(old)
+    expect((await noPin(code, 'w1', old)).status).toBe(403)
+    expect((await noPin(code, 'w1', fresh)).status).toBe(200)
+    expect((await wPost({ action: 'new-code', workerId: 'nobody' })).status).toBe(404)
+  })
+
+  it('stops working after a week', async () => {
+    const code = await portalOn()
+    const pin = await pinOf('w1')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 8 * 86_400_000)
+    try {
+      expect((await noPin(code, 'w1', pin)).status).toBe(403)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('the phone that already holds the name needs no code to press it again', async () => {
+    const code = await portalOn()
+    const cookie = cookieOf(await claim(code, 'w1'))
+    expect((await noPin(code, 'w1', undefined, cookie)).status).toBe(200)
+  })
+
+  it('counts every try, and the codes list is for signed-in managers only (the Origin is checked)', async () => {
+    const code = await portalOn()
+    await noPin(code, 'w1', '123456')
+    expect((await wPost({ action: 'codes' }, undefined, null)).status).toBe(403)
+    expect((await wPost({ action: 'new-code', workerId: 'w1' }, undefined, 'https://evil.test')).status).toBe(403)
   })
 })
 

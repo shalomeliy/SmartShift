@@ -15,6 +15,8 @@ const REASONS: Record<string, string> = {
   'unknown-worker': tx('השם הזה כבר לא ברשימה. פנה למנהל.'),
   'too-many': tx('יותר מדי ניסיונות. נסה שוב בעוד שעה.'),
   unavailable: tx('משהו השתבש. נסה שוב בעוד רגע.'),
+  'bad-code': tx('הקוד לא נכון. בדוק מול המנהל.'),
+  'no-code': tx('אין לשם הזה קוד פעיל. בקש מהמנהל קוד חדש.'),
   busy: tx('כבר יש בקשת כניסה ממתינה לשם הזה. פנה למנהל.'),
   'too-many-open': tx('יש לך כבר הרבה בקשות שממתינות למנהל. חכה שיטפל בהן.'),
   'bad-days': tx('משהו השתבש. נסה שוב בעוד רגע.'),
@@ -69,7 +71,7 @@ export type PortalMe = { status: 'pending'; firstName: string } | { status: 'in'
 
 export const readNames = (code: string) => call<{ open: true; workers: PortalWorker[] }>({ method: 'GET' }, `?c=${encodeURIComponent(code)}`)
 export const readMe = () => call<PortalMe>({ method: 'GET' })
-export const claimName = (code: string, workerId: string) => post<{ ok: true; status: 'in' | 'pending'; firstName: string }>({ action: 'claim', code, workerId })
+export const claimName = (code: string, workerId: string, pin = '') => post<{ ok: true; status: 'in' | 'pending'; firstName: string }>({ action: 'claim', code, workerId, pin })
 export const markSeen = (shiftId: string, stamp: string) => post<{ ok: true }>({ action: 'seen', shiftId, stamp })
 export const subscribeToken = () => post<{ ok: true; token: string }>({ action: 'subscribe' })
 export const leave = () => post<{ ok: true }>({ action: 'leave' })
@@ -105,3 +107,12 @@ export interface DeviceRow {
 }
 export const listDevices = () => post<{ devices: DeviceRow[] }>({ action: 'devices' })
 export const decideDevice = (action: 'approve' | 'reject' | 'disconnect', workerId: string) => post<{ ok: true }>({ action, workerId })
+
+/** Entry codes (2026-12-27): the manager gives each worker a six-digit code; the worker types it to take his name. */
+export interface CodeRow {
+  workerId: string
+  name: string
+  code: string
+}
+export const listCodes = () => post<{ codes: CodeRow[] }>({ action: 'codes' })
+export const renewCode = (workerId: string) => post<{ ok: true; code: string }>({ action: 'new-code', workerId })

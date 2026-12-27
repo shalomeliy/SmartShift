@@ -29,6 +29,7 @@ export const LIMITS = {
   calManage: { max: 200, windowSeconds: 600 },
   wRead: { max: 120, windowSeconds: 600 }, // the portal's names list, per link and address
   wClaim: { max: 20, windowSeconds: 3600 }, // picking a name, per address
+  wClaimPin: { max: 10, windowSeconds: 3600 }, // entry-code tries for one name (6 digits: a million, so ten an hour cannot be guessed)
   wClaimName: { max: 3, windowSeconds: 3600 }, // new-device requests for one name
   wMe: { max: 600, windowSeconds: 600 }, // a worker's own pages
   wManage: { max: 300, windowSeconds: 600 },

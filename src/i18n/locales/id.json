@@ -1856,5 +1856,14 @@
  "יש לך כבר הרבה בקשות שממתינות למנהל. חכה שיטפל בהן.": "Anda sudah punya banyak permintaan yang menunggu manajer. Tunggu sampai ditangani.",
  "לשבוע {v} עד {v2}": "Untuk minggu {v} sampai {v2}",
  "ממתין למנהל": "Menunggu manajer",
- "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Dikirim ke manajer. Tampil di sini sebagai menunggu sampai disetujui."
+ "נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.": "Dikirim ke manajer. Tampil di sini sebagai menunggu sampai disetujui.",
+ "אין לשם הזה קוד פעיל. בקש מהמנהל קוד חדש.": "Nama ini tidak punya kode aktif. Minta kode baru kepada manajer.",
+ "הקוד לא נכון. בדוק מול המנהל.": "Kode salah. Periksa dengan manajer.",
+ "כל עובד מקבל ממך קוד כניסה אישי בן 6 ספרות (בפתיחת הפורטל, \"קודי כניסה לעובדים\"). הוא מקליד אותו פעם אחת כדי לתפוס את השם שלו. הקוד נפסל אחרי שימוש, אחרי \"קוד חדש\" או אחרי שבוע, וצריך לשלוח אותו לכל עובד בנפרד.": "Setiap pekerja mendapat kode masuk pribadi 6 digit dari Anda (saat portal dibuka, \"Kode masuk pekerja\"). Pekerja mengetiknya sekali untuk mengambil namanya. Kode tidak berlaku lagi setelah dipakai, setelah \"Kode baru\", atau setelah seminggu, dan harus dikirim ke tiap pekerja secara terpisah.",
+ "כל עובד מקליד את הקוד שלו פעם אחת כדי לתפוס את השם. הקוד נפסל אחרי שימוש, אחרי קוד חדש, או אחרי שבוע. שלח לכל עובד את הקוד שלו בנפרד, לא בקבוצה.": "Setiap pekerja mengetik kodenya sekali untuk mengambil namanya. Kode tidak berlaku lagi setelah dipakai, setelah kode baru, atau setelah seminggu. Kirim kode masing-masing ke tiap pekerja, bukan ke grup.",
+ "כניסה": "Masuk",
+ "לא אני, חזרה לרשימה": "Bukan saya, kembali ke daftar",
+ "קוד חדש": "Kode baru",
+ "קוד כניסה בן 6 ספרות, מהמנהל": "Kode masuk 6 digit, dari manajer",
+ "קודי כניסה לעובדים": "Kode masuk pekerja"
 }
