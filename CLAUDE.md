@@ -132,3 +132,7 @@ The plugin also ships skills that overlap this template's own pipeline. For feat
 | `ce-code-review` | `change-reviewer` agent |
 
 Git and PR skills (`ce-commit`, `ce-commit-push-pr`, `ce-babysit-pr`, `ce-resolve-pr-feedback`) run only when the user asks and the folder is a git repository.
+
+## Verify and principles (2026-12-29)
+
+Before calling a behavior change done, run the `verify` skill. Principles: `docs/PRODUCT-DIRECTION.md`, `docs/DESIGN.md`, `docs/SECURITY.md`.
