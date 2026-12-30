@@ -74,7 +74,7 @@ function CalendarSheet({ open, onClose }: { open: boolean; onClose: () => void }
   return (
     <Sheet open={open} title={tx('יומן לעובדים')} onClose={done}>
       <p className="text-sm text-slate-300">
-        {tx('שולחים את הקישור לקבוצה. כל עובד לוחץ על השם שלו ומוסיף ליומן בטלפון את המשמרות שלו: מקום, תיאור העבודה ושעות. כל מי שמקבל את הקישור רואה את רשימת השמות ויכול לבחור כל אחד, אז שולחים אותו רק לקבוצת העובדים. שינוי בסידור מגיע ליומן שלו לבד, בדרך כלל תוך כמה שעות.')}
+        {tx('שולחים את הקישור לקבוצה, ולכל עובד בנפרד את קוד הכניסה האישי שלו (למטה, "קודי כניסה לעובדים"). העובד לוחץ על השם שלו, מקליד את הקוד ומוסיף ליומן בטלפון את המשמרות שלו: מקום, תיאור העבודה ושעות. שינוי בסידור מגיע ליומן שלו לבד, בדרך כלל תוך כמה שעות. "פתיחת פורטל לעובדים" (למטה) מוסיפה להם גם מסך בתוך האפליקציה.')}
       </p>
       {closed ? (
         <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">{tx('הקישור סגור, והיומנים שהעובדים הוסיפו הפסיקו להתעדכן.')}</p>
@@ -107,6 +107,7 @@ function CalendarSheet({ open, onClose }: { open: boolean; onClose: () => void }
         </>
       )}
 
+      {url && <EntryCodes />}
       {url && (portal ? <PortalDevices /> : confirmPortal ? (
         <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
           <p>{tx('פתיחת הפורטל מחליפה את הקישור הישן: כל עובד לוחץ על השם שלו, והמכשיר הראשון שנכנס בשם הזה נועל אותו. מכשיר נוסף ממתין לאישור שלך. כל הכתובות של היומן שניתנו עד עכשיו יפסיקו לעבוד, והעובדים יקבלו כתובת חדשה מתוך הפורטל. הקישור נשאר אותו קישור.')}</p>
@@ -158,6 +159,31 @@ function CalendarSheet({ open, onClose }: { open: boolean; onClose: () => void }
   )
 }
 
+/** Every worker's personal entry code (one code serves the calendar page and the portal): the manager sends each worker his own. */
+function EntryCodes() {
+  const qc = useQueryClient()
+  const codes = useQuery({ queryKey: ['portalCodes'], queryFn: listCodes })
+  const renew = useMutation({ mutationFn: renewCode, onSuccess: () => void qc.invalidateQueries({ queryKey: ['portalCodes'] }) })
+  return (
+    <details className="rounded-xl border border-slate-800 p-3">
+      <summary className="min-h-10 cursor-pointer text-sm font-medium text-slate-200">{tx('קודי כניסה לעובדים')}</summary>
+      <p className="py-1 text-xs text-slate-400">{tx('כל עובד מקליד את הקוד שלו פעם אחת כדי לתפוס את השם. הקוד נפסל אחרי שימוש, אחרי קוד חדש, או אחרי שבוע. שלח לכל עובד את הקוד שלו בנפרד, לא בקבוצה.')}</p>
+      {codes.isError && <p role="alert" className="text-sm text-red-300">{(codes.error as Error).message}</p>}
+      <ul className="space-y-1">
+        {(codes.data?.codes ?? []).map((c) => (
+          <li key={c.workerId} className="flex items-center justify-between gap-2 text-sm">
+            <span className="min-w-0 flex-1 truncate">{c.name}</span>
+            <span dir="ltr" className="font-mono text-base tracking-widest text-sky-300">{c.code}</span>
+            <button type="button" disabled={renew.isPending} onClick={() => renew.mutate(c.workerId)} className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-300 disabled:opacity-50">
+              {tx('קוד חדש')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 /** The portal's phones: who holds a name, and who asks to come in from a new phone (the manager decides). */
 function PortalDevices() {
   const qc = useQueryClient()
@@ -167,30 +193,12 @@ function PortalDevices() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['portalDevices'] }),
   })
   const rows = list.data?.devices ?? []
-  const codes = useQuery({ queryKey: ['portalCodes'], queryFn: listCodes })
-  const renew = useMutation({ mutationFn: renewCode, onSuccess: () => void qc.invalidateQueries({ queryKey: ['portalCodes'] }) })
   const button = 'min-h-10 rounded-lg border px-3 text-sm disabled:opacity-50'
   return (
     <section className="space-y-2 rounded-xl border border-slate-800 p-3" aria-label={tx('מכשירי העובדים')}>
       <p className="text-sm font-medium text-slate-200">{tx('הפורטל פתוח. מכשירי העובדים:')}</p>
       {list.isError && <p role="alert" className="text-sm text-red-300">{(list.error as Error).message}</p>}
       {list.isSuccess && rows.length === 0 && <p className="text-sm text-slate-400">{tx('עוד אף עובד לא נכנס.')}</p>}
-      <details className="rounded-lg border border-slate-800 p-2">
-        <summary className="min-h-10 cursor-pointer text-sm font-medium text-slate-200">{tx('קודי כניסה לעובדים')}</summary>
-        <p className="py-1 text-xs text-slate-400">{tx('כל עובד מקליד את הקוד שלו פעם אחת כדי לתפוס את השם. הקוד נפסל אחרי שימוש, אחרי קוד חדש, או אחרי שבוע. שלח לכל עובד את הקוד שלו בנפרד, לא בקבוצה.')}</p>
-        {codes.isError && <p role="alert" className="text-sm text-red-300">{(codes.error as Error).message}</p>}
-        <ul className="space-y-1">
-          {(codes.data?.codes ?? []).map((c) => (
-            <li key={c.workerId} className="flex items-center justify-between gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              <span dir="ltr" className="font-mono text-base tracking-widest text-sky-300">{c.code}</span>
-              <button type="button" disabled={renew.isPending} onClick={() => renew.mutate(c.workerId)} className={`${button} border-slate-700 text-slate-300`}>
-                {tx('קוד חדש')}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </details>
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={r.workerId} className={`space-y-1 rounded-lg border p-2 ${r.pendingLabel ? 'border-amber-500/50' : 'border-slate-800'}`}>

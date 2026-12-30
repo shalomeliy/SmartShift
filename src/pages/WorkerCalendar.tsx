@@ -13,6 +13,8 @@ export function WorkerCalendar({ code }: { code: string }) {
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<CalendarWorker | null>(null)
+  const [pin, setPin] = useState('')
   const [done, setDone] = useState<{ name: string; token: string } | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -28,7 +30,7 @@ export function WorkerCalendar({ code }: { code: string }) {
     setError(null)
     setBusy(w.id)
     try {
-      const r = await joinCalendar(code, w.id)
+      const r = await joinCalendar(code, w.id, pin)
       setDone({ name: r.firstName, token: r.token })
     } catch (e) {
       setError((e as Error).message)
@@ -82,6 +84,33 @@ export function WorkerCalendar({ code }: { code: string }) {
       </main>
     )
 
+  if (chosen)
+    return (
+      <main className="mx-auto max-w-md space-y-4 px-4 pb-16 pt-6">
+        <h1 className="text-2xl font-bold">{chosen.name}</h1>
+        <label className="block space-y-1 text-sm text-slate-300">
+          {tx('קוד כניסה בן 6 ספרות, מהמנהל')}
+          <input
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            dir="ltr"
+            className={`${inputClass} text-center text-2xl tracking-[0.4em]`}
+          />
+        </label>
+        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+        <button type="button" disabled={busy !== null || pin.length !== 6} onClick={() => pick(chosen)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 font-semibold text-white disabled:opacity-50">
+          {busy && <Loader2 className="animate-spin" size={18} aria-hidden />}
+          {tx('כניסה')}
+        </button>
+        <button type="button" onClick={() => { setChosen(null); setPin(''); setError(null) }} className="min-h-12 w-full rounded-xl border border-slate-700 text-slate-300">
+          {tx('לא אני, חזרה לרשימה')}
+        </button>
+      </main>
+    )
+
   const shown = workers.filter((w) => w.name.includes(query.trim()))
   return (
     <main className="mx-auto max-w-md space-y-4 px-4 pb-16 pt-6">
@@ -94,7 +123,7 @@ export function WorkerCalendar({ code }: { code: string }) {
       <ul className="space-y-2">
         {shown.map((w) => (
           <li key={w.id}>
-            <button type="button" disabled={busy !== null} onClick={() => pick(w)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-slate-700 px-4 text-start font-medium text-slate-100 active:bg-slate-800 disabled:opacity-50">
+            <button type="button" disabled={busy !== null} onClick={() => { setError(null); setChosen(w) }} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-slate-700 px-4 text-start font-medium text-slate-100 active:bg-slate-800 disabled:opacity-50">
               {w.name}
               {busy === w.id && <Loader2 className="animate-spin" size={18} aria-hidden />}
             </button>

@@ -23,6 +23,8 @@ const REASONS: Record<string, string> = {
   closed: tx('הקישור הזה כבר סגור. בקש מהמנהל קישור חדש.'),
   'unknown-worker': tx('השם הזה כבר לא ברשימה. פנה למנהל.'),
   'too-many': tx('יותר מדי ניסיונות. נסה שוב בעוד שעה.'),
+  'bad-code': tx('הקוד לא נכון. בדוק מול המנהל.'),
+  'no-code': tx('אין לשם הזה קוד פעיל. בקש מהמנהל קוד חדש.'),
   unavailable: tx('משהו השתבש. נסה שוב בעוד רגע.'),
   'no-session': tx('החיבור במכשיר הזה נגמר. צריך להתחבר שוב.'),
   'not-allowed': tx('אין לך הרשאה לזה.'),
@@ -47,7 +49,7 @@ export interface CalendarWorker {
   name: string
 }
 export const readCalendarLink = (code: string) => call<{ open: true; portal?: true; workers: CalendarWorker[] }>({ method: 'GET' }, `?c=${encodeURIComponent(code)}`)
-export const joinCalendar = (code: string, workerId: string) => post<{ ok: true; firstName: string; token: string }>({ action: 'submit', code, workerId })
+export const joinCalendar = (code: string, workerId: string, pin = '') => post<{ ok: true; firstName: string; token: string }>({ action: 'submit', code, workerId, pin })
 /** The manager's side: open (keeps the link and the addresses given out), new link, close. */
 export const openCalendarLink = () => post<{ code: string; portal: boolean }>({ action: 'open' })
 export const renewCalendarLink = () => post<{ code: string; portal?: boolean }>({ action: 'renew' })

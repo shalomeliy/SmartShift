@@ -33,6 +33,9 @@ vi.mock('./v1/store.js', () => ({
 }))
 
 const { GET, POST } = await import('./routes/calendar.js')
+const { makeCode } = await import('./entryCode.js')
+const { teamKeys, ROOT } = await import('./team.js')
+const { readEnv } = await import('./env.js')
 const post = (body: object) => POST(new Request(`${ORIGIN}/api/calendar`, { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify(body) }))
 const feed = (token: string) => GET(new Request(`${ORIGIN}/api/calendar?t=${encodeURIComponent(token)}`))
 const page = (code: string) => GET(new Request(`${ORIGIN}/api/calendar?c=${code}`))
@@ -46,10 +49,24 @@ async function opened() {
   const { code } = (await (await post({ action: 'open' })).json()) as { code: string }
   return code
 }
-const join = async (code: string, phone: string) => post({ action: 'submit', code, phone })
-const joinById = async (code: string, workerId: string) => post({ action: 'submit', code, workerId })
+// The worker's entry code is what the manager reads off the screen (a fresh one is made here, as the codes list does).
+const pinFor = async (workerId: string) => (await makeCode(readEnv()!, teamKeys(ROOT), workerId)).c
+const PHONE_OWNER: Record<string, string> = { '0501112222': 'w1', '050-1112222': 'w1', '0503334444': 'w2', '0505556666': 'w3' }
+const join = async (code: string, phone: string) => post({ action: 'submit', code, phone, pin: await pinFor(PHONE_OWNER[phone] ?? 'w1') })
+const joinById = async (code: string, workerId: string) => post({ action: 'submit', code, workerId, pin: await pinFor(workerId) })
 
 describe('workers calendar link', () => {
+  it('needs the worker\'s own entry code: none, a wrong one, or another worker\'s are refused, and a right one works once', async () => {
+    const code = await opened()
+    expect((await post({ action: 'submit', code, workerId: 'w1' })).status).toBe(403) // no code made yet
+    const real = await pinFor('w1')
+    expect((await post({ action: 'submit', code, workerId: 'w1' })).status).toBe(403)
+    expect((await post({ action: 'submit', code, workerId: 'w1', pin: real === '000000' ? '111111' : '000000' })).status).toBe(403)
+    expect((await post({ action: 'submit', code, workerId: 'w2', pin: real })).status).toBe(403) // w1's code on w2's name
+    expect((await post({ action: 'submit', code, workerId: 'w1', pin: real })).status).toBe(200)
+    expect((await post({ action: 'submit', code, workerId: 'w1', pin: real })).status).toBe(403) // used up
+  })
+
   it('a worker gets an address that serves only their own open shifts', async () => {
     const code = await opened()
     expect((await page(code)).status).toBe(200)

@@ -1,4 +1,4 @@
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { open, randomToken, seal } from '../crypto.js'
 import { addDays, hoursOf, israelDay, makeFeedToken, type ShiftHours } from '../calendarFeed.js'
 import { Drive, teamToken } from '../drive.js'
@@ -12,6 +12,7 @@ import type { StoredWorker } from '../v1/normalize.js'
 import * as store from '../v1/store.js'
 import { cleanAnswer, type ConstraintAnswer } from '../constraintForm.js'
 import { readForm } from './calendar.js'
+import { makeCode, readCode, sameCode, useCode } from '../entryCode.js'
 
 // The worker portal (docs/plans/worker-screens-PLAN.md, stage 1): a worker opens the group link /w/<code>, presses their
 // own name, and sees their own shifts. The first phone to press a name holds it (a sealed cookie plus a record in the
@@ -37,30 +38,8 @@ const PEND_SECONDS = 2 * 86_400
 const SEEN_SECONDS = 90 * 86_400
 const DAYS_AHEAD = 14
 const MAX_SEEN = 200
-const CODE_SECONDS = 7 * 86_400 // an entry code that nobody used stops working after a week
 
-/** A worker's entry code (2026-12-27): six digits the manager gives the worker, typed once to take the name. It is kept
- *  sealed (the manager sees it), checked here on the server, and used up by the first right try or by a new code. */
-interface EntryCode {
-  c: string
-  at: number
-}
-const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
-async function readCode(env: Env, keys: ReturnType<typeof teamKeys>, workerId: string): Promise<EntryCode | null> {
-  const rec = await open<EntryCode>(env.sessionKey, await kv.get(env, keys.wCode(workerId)))
-  return rec && typeof rec.c === 'string' && Date.now() - rec.at < CODE_SECONDS * 1000 ? rec : null
-}
-async function makeCode(env: Env, keys: ReturnType<typeof teamKeys>, workerId: string): Promise<EntryCode> {
-  const rec = { c: newCode(), at: Date.now() }
-  await kv.set(env, keys.wCode(workerId), await seal(env.sessionKey, rec), CODE_SECONDS)
-  return rec
-}
-export function sameCode(typed: unknown, real: string): boolean {
-  if (typeof typed !== 'string') return false
-  const a = Buffer.from(typed.replace(/\s/g, ''))
-  const b = Buffer.from(real)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
+export { sameCode }
 
 interface Cookie {
   k: 'wrk'
@@ -275,12 +254,8 @@ export const POST = guarded(async (req: Request) => {
     const sameHolder = Boolean(mine && mine.k === 'wrk' && mine.t === teamId && mine.w === worker.id && held && held.d === mine.d)
     if (!sameHolder) {
       // Anyone else needs the name's entry code, checked here. Every try is counted, so six digits cannot be guessed.
-      if (await overLimit(env, 'wClaimPin', `${teamId}:${worker.id}`)) return json({ reason: 'too-many' }, 429)
-      const real = await readCode(env, keys, worker.id)
-      if (!real) return json({ reason: 'no-code' }, 403)
-      if (!sameCode(body.pin, real.c)) return json({ reason: 'bad-code' }, 403)
-      // Used up: the next phone needs a new one from the manager.
-      await kv.del(env, keys.wCode(worker.id))
+      const refused = await useCode(env, keys, teamId, worker.id, body.pin)
+      if (refused) return json({ reason: refused.reason }, refused.status)
     }
     const device = randomToken(18)
     const made = async (d: string) => setCookie(WORKER_COOKIE, await seal(env.sessionKey, { k: 'wrk', t: teamId, w: worker.id, d, e: form.epoch } satisfies Cookie), COOKIE_DAYS * 86_400)

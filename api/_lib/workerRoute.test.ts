@@ -241,7 +241,7 @@ describe('seen', () => {
 describe('the old calendar link', () => {
   it('with the portal on, the group link no longer hands out addresses, and the old addresses stop', async () => {
     const { code } = (await (await calPost({ action: 'open' })).json()) as { code: string }
-    const old = ((await (await calPost({ action: 'submit', code, workerId: 'w1' })).json()) as { token: string }).token
+    const old = ((await (await calPost({ action: 'submit', code, workerId: 'w1', pin: await pinOf('w1') })).json()) as { token: string }).token
     expect((await calendar.GET(new Request(`${ORIGIN}/api/calendar?t=${old}`))).status).toBe(200)
     await calPost({ action: 'portal' })
     expect((await calendar.GET(new Request(`${ORIGIN}/api/calendar?t=${old}`))).status).toBe(404)

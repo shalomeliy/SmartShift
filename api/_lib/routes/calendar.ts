@@ -2,6 +2,7 @@ import { open, randomToken, seal } from '../crypto.js'
 import { addDays, buildIcs, eventOf, israelDay, makeFeedToken, readFeedToken, type ShiftHours } from '../calendarFeed.js'
 import { phoneDigits } from '../constraintForm.js'
 import { Drive, teamToken } from '../drive.js'
+import { useCode } from '../entryCode.js'
 import { readEnv, type Env } from '../env.js'
 import { clientIp, guarded, json, readJson, sameOrigin } from '../http.js'
 import { kv } from '../kv.js'
@@ -17,7 +18,7 @@ import * as store from '../v1/store.js'
 //
 // GET  /api/calendar?c=<code>                  public: { workers: [{ id, name }] }, 404 when closed
 // GET  /api/calendar?t=<token>                 public: the worker's calendar (ICS), 404 when the link is closed or renewed
-// POST /api/calendar { action: 'submit', code, workerId | phone }   public: { firstName, token }
+// POST /api/calendar { action: 'submit', code, workerId | phone, pin }   public: { firstName, token }; pin = the worker's entry code
 // POST /api/calendar { action: 'open' | 'close' | 'status' | 'renew' }   signed-in managers
 //
 // Per-team, as the other forms (api/_lib/team.ts): a manager's action uses his session's team, a
@@ -118,6 +119,9 @@ export const POST = guarded(async (req: Request) => {
     const found = typeof body.workerId === 'string' ? all.filter((w) => w.id === body.workerId) : /^05\d{8}$/.test(phone) ? all.filter((w) => phoneDigits(w.mobilePhone) === phone) : []
     // Two workers with one number: refuse rather than guess whose calendar it is.
     if (found.length !== 1) return json({ reason: 'unknown-worker' }, 404)
+    // The worker's personal entry code (2026-12-30), the same one the portal asks for: the group link alone no longer opens a calendar.
+    const refused = await useCode(env, teamKeys(teamId), teamId, found[0].id, body.pin)
+    if (refused) return json({ reason: refused.reason }, refused.status)
     return json({ ok: true, firstName: found[0].firstName, token: makeFeedToken(env.sessionKey, teamId, found[0].id, form.epoch) })
   }
 
