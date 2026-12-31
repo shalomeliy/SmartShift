@@ -56,4 +56,6 @@ export const renewCalendarLink = () => post<{ code: string; portal?: boolean }>(
 export const closeCalendarLink = () => post<{ code: null }>({ action: 'close' })
 /** Turns the worker portal on: the link becomes /w/<code> and every address given out before stops. */
 export const openPortal = () => post<{ code: string; portal: true }>({ action: 'portal' })
+/** Stops one worker's calendar addresses (the others keep theirs). */
+export const cutWorkerCalendar = (workerId: string) => post<{ ok: true }>({ action: 'cut-worker', workerId })
 export const calendarStatus = () => post<{ code: string | null; portal: boolean }>({ action: 'status' })

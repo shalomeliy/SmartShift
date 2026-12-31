@@ -11,7 +11,7 @@ import { isCustomerId, readTeam, ROOT, teamKeys, teamOfFormCode } from '../team.
 import type { StoredWorker } from '../v1/normalize.js'
 import * as store from '../v1/store.js'
 import { cleanAbsence, cleanAnswer, type ConstraintAnswer } from '../constraintForm.js'
-import { readForm } from './calendar.js'
+import { cutWorker, epochFor, readForm } from './calendar.js'
 import { makeCode, readCode, sameCode, useCode } from '../entryCode.js'
 
 // The worker portal (docs/plans/worker-screens-PLAN.md, stage 1): a worker opens the group link /w/<code>, presses their
@@ -299,7 +299,7 @@ export const POST = guarded(async (req: Request) => {
       return json({ ok: true }, 200, [clearCookie(WORKER_COOKIE)])
     }
     if (body.action === 'cons-list' || body.action === 'cons-week' || body.action === 'cons-absence' || body.action === 'cons-cancel') return constraintsAction(env, who, body)
-    if (body.action === 'subscribe') return json({ ok: true, token: makeFeedToken(env.sessionKey, who.teamId, who.worker.id, who.epoch) })
+    if (body.action === 'subscribe') return json({ ok: true, token: makeFeedToken(env.sessionKey, who.teamId, who.worker.id, await epochFor(env, who.keys, who.epoch, who.worker.id)) })
     const shiftId = typeof body.shiftId === 'string' ? body.shiftId.slice(0, 80) : ''
     const stamp = typeof body.stamp === 'string' ? body.stamp.slice(0, 20) : ''
     if (!shiftId || !stamp) return json({ reason: 'bad-body' }, 400)
@@ -361,6 +361,7 @@ export const POST = guarded(async (req: Request) => {
       // The name is free again: the next phone to press it holds it.
       await kv.del(env, keys.wDev(workerId), keys.wPend(workerId), keys.wSeen(workerId))
       await kv.remove(env, keys.wConn, workerId)
+      await cutWorker(env, keys, workerId) // his calendar addresses stop too
       return json({ ok: true })
     default:
       return json({ reason: 'bad-action' }, 400)

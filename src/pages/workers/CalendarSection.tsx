@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, Copy, Loader2, MessageCircle, Share2 } from 'lucide-react'
 import { Sheet } from '../../components/Sheet'
 import { whatsappLink } from '../../lib/report'
-import { calendarLinkUrl, calendarMessage, closeCalendarLink, openCalendarLink, openPortal, renewCalendarLink } from '../../lib/workerCalendar'
+import { calendarLinkUrl, calendarMessage, closeCalendarLink, cutWorkerCalendar, openCalendarLink, openPortal, renewCalendarLink } from '../../lib/workerCalendar'
 import { decideDevice, listCodes, listDevices, portalMessage, portalUrl, renewCode } from '../../lib/workerPortal'
 import { tx } from '../../i18n'
 
@@ -164,6 +164,8 @@ function EntryCodes() {
   const qc = useQueryClient()
   const codes = useQuery({ queryKey: ['portalCodes'], queryFn: listCodes })
   const renew = useMutation({ mutationFn: renewCode, onSuccess: () => void qc.invalidateQueries({ queryKey: ['portalCodes'] }) })
+  const [cutting, setCutting] = useState<string | null>(null)
+  const cut = useMutation({ mutationFn: cutWorkerCalendar, onSuccess: () => setCutting(null) })
   return (
     <details className="rounded-xl border border-slate-800 p-3">
       <summary className="min-h-10 cursor-pointer text-sm font-medium text-slate-200">{tx('קודי כניסה לעובדים')}</summary>
@@ -177,9 +179,26 @@ function EntryCodes() {
             <button type="button" disabled={renew.isPending} onClick={() => renew.mutate(c.workerId)} className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-300 disabled:opacity-50">
               {tx('קוד חדש')}
             </button>
+            <button type="button" onClick={() => setCutting(cutting === c.workerId ? null : c.workerId)} className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-300">
+              {tx('ניתוק היומן')}
+            </button>
           </li>
         ))}
       </ul>
+      {cutting && (
+        <div className="mt-2 space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+          <p>{tx('להפסיק את היומן של {v}? הכתובות שהוא הוסיף ליומן יפסיקו להתעדכן והוא יצטרך קוד חדש.', { v: codes.data?.codes.find((c) => c.workerId === cutting)?.name ?? '' })}</p>
+          <div className="flex gap-2">
+            <button type="button" disabled={cut.isPending} onClick={() => cut.mutate(cutting)} className="min-h-11 flex-1 rounded-xl bg-amber-400 font-semibold text-slate-950 disabled:opacity-50">
+              {tx('כן, ניתוק')}
+            </button>
+            <button type="button" onClick={() => setCutting(null)} className="min-h-11 flex-1 rounded-xl border border-slate-700 text-slate-300">
+              {tx('ביטול')}
+            </button>
+          </div>
+          {cut.isError && <p role="alert" className="text-red-300">{(cut.error as Error).message}</p>}
+        </div>
+      )}
     </details>
   )
 }

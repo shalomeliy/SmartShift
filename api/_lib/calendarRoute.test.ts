@@ -83,6 +83,17 @@ describe('workers calendar link', () => {
     expect(text).not.toContain('s3@smartshift') // closed
   })
 
+  it('the manager can cut one worker off: his address stops, the others keep theirs, and he can join again with a new code', async () => {
+    const code = await opened()
+    const t1 = ((await (await joinById(code, 'w1')).json()) as { token: string }).token
+    const t2 = ((await (await joinById(code, 'w2')).json()) as { token: string }).token
+    expect((await post({ action: 'cut-worker', workerId: 'w1' })).status).toBe(200)
+    expect((await feed(t1)).status).toBe(404)
+    expect((await feed(t2)).status).toBe(200)
+    const again = ((await (await joinById(code, 'w1')).json()) as { token: string }).token
+    expect((await feed(again)).status).toBe(200)
+  })
+
   it('lists the active workers by full name and lets a worker pick their own', async () => {
     const code = await opened()
     const listed = (await (await page(code)).json()) as { workers: { id: string; name: string }[] }

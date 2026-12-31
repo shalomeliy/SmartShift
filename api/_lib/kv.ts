@@ -42,6 +42,7 @@ export const KEYS = {
   wLast: (workerId: string) => `w:last:${workerId}`,
   wSeen: (workerId: string) => `w:seen:${workerId}`,
   wCode: (workerId: string) => `w:code:${workerId}`,
+  wCalGen: (workerId: string) => `w:calgen:${workerId}`,
   /** sess:<sid> = one signed-in device; sessions:<email> = that person's sids. */
   session: (sid: string) => `sess:${sid}`,
   sessionsOf: (email: string) => `sessions:${email}`,

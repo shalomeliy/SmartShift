@@ -19,7 +19,7 @@ import * as store from '../v1/store.js'
 // GET  /api/calendar?c=<code>                  public: { workers: [{ id, name }] }, 404 when closed
 // GET  /api/calendar?t=<token>                 public: the worker's calendar (ICS), 404 when the link is closed or renewed
 // POST /api/calendar { action: 'submit', code, workerId | phone, pin }   public: { firstName, token }; pin = the worker's entry code
-// POST /api/calendar { action: 'open' | 'close' | 'status' | 'renew' }   signed-in managers
+// POST /api/calendar { action: 'open' | 'close' | 'status' | 'renew' | 'cut-worker' }   signed-in managers
 //
 // Per-team, as the other forms (api/_lib/team.ts): a manager's action uses his session's team, a
 // public code finds its team only from the server's record, and a feed token is signed by the server,
@@ -36,6 +36,16 @@ export interface Form {
 
 export const readForm = async (env: Env, keys: ReturnType<typeof teamKeys>) => open<Form>(env.sessionKey, await kv.get(env, keys.calForm))
 
+/** The epoch a worker's addresses are signed with: the link's epoch plus the worker's own "generation", which the manager
+ *  changes to cut this one worker off (2026-12-31) without touching the others. Addresses given out before any cut have no generation. */
+export async function epochFor(env: Env, keys: ReturnType<typeof teamKeys>, formEpoch: string, workerId: string): Promise<string> {
+  const gen = await kv.get(env, keys.wCalGen(workerId))
+  return gen ? `${formEpoch}~${gen}` : formEpoch
+}
+export async function cutWorker(env: Env, keys: ReturnType<typeof teamKeys>, workerId: string) {
+  await kv.set(env, keys.wCalGen(workerId), randomToken(6), 10 * 365 * 86_400)
+}
+
 const PAST_DAYS = 7
 const AHEAD_DAYS = 120
 const CACHE_MS = 5 * 60 * 1000
@@ -51,7 +61,7 @@ async function feed(env: Env, req: Request, tokenText: string): Promise<Response
   if (!t || (t.teamId !== ROOT && !isCustomerId(t.teamId))) return notFound()
   const keys = teamKeys(t.teamId)
   const form = await readForm(env, keys)
-  if (!form || form.epoch !== t.epoch) return notFound()
+  if (!form || (await epochFor(env, keys, form.epoch, t.workerId)) !== t.epoch) return notFound()
   const hit = cache.get(tokenText)
   if (hit && Date.now() - hit.at < CACHE_MS) return ics(hit.ics)
   const drive = await teamToken(env, t.teamId)
@@ -122,7 +132,7 @@ export const POST = guarded(async (req: Request) => {
     // The worker's personal entry code (2026-12-30), the same one the portal asks for: the group link alone no longer opens a calendar.
     const refused = await useCode(env, teamKeys(teamId), teamId, found[0].id, body.pin)
     if (refused) return json({ reason: refused.reason }, refused.status)
-    return json({ ok: true, firstName: found[0].firstName, token: makeFeedToken(env.sessionKey, teamId, found[0].id, form.epoch) })
+    return json({ ok: true, firstName: found[0].firstName, token: makeFeedToken(env.sessionKey, teamId, found[0].id, await epochFor(env, teamKeys(teamId), form.epoch, found[0].id)) })
   }
 
   if (await overLimit(env, 'calManage', clientIp(req))) return json({ reason: 'too-many' }, 429)
@@ -158,6 +168,13 @@ export const POST = guarded(async (req: Request) => {
       await kv.set(env, keys.calForm, await seal(env.sessionKey, next))
       await linkFormCode(env, 'cal', next.code, teamId)
       return json({ code: next.code })
+    }
+    case 'cut-worker': {
+      // One worker's calendar addresses stop (a worker who left, a lost phone); the others keep theirs.
+      const id = typeof body.workerId === 'string' ? body.workerId.slice(0, 80) : ''
+      if (!id) return json({ reason: 'unknown-worker' }, 404)
+      await cutWorker(env, keys, id)
+      return json({ ok: true })
     }
     case 'close':
       await unlinkFormCode(env, 'cal', current?.code)
