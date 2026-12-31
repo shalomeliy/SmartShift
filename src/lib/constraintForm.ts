@@ -1,6 +1,6 @@
 import { tx } from '../i18n'
-import type { Worker } from '../types/models'
-import { answersToConstraints, mergeReply } from './constraints'
+import type { AbsenceKind, Worker } from '../types/models'
+import { answersToConstraints, blankConstraint, mergeReply } from './constraints'
 import { isActive, isIsraeliMobile } from './catalog'
 import { showDate, addDays, weekOf } from './shifts'
 
@@ -19,6 +19,8 @@ export interface ConstraintAnswer {
   disputed?: boolean
   /** Sent from the worker portal: always waits for the manager. */
   portal?: true
+  /** An absence request from the portal (holiday, study, sick...): `days` are empty. */
+  absence?: { kind: AbsenceKind; from: string; to: string }
 }
 export interface RosterEntry {
   id: string
@@ -111,6 +113,11 @@ export function applyAnswers(workers: Worker[], answers: ConstraintAnswer[]): { 
   for (const a of [...answers].sort((x, y) => x.at - y.at)) {
     const w = next.find((x) => x.id === a.workerId)
     if (!w) continue
+    // An absence request the manager accepted: one dated absence, no weekly merge.
+    if (a.absence) {
+      w.constraints = [...w.constraints, { ...blankConstraint(a.absence.from), kind: a.absence.kind, to: a.absence.to, ...(a.notes?.trim() ? { note: a.notes.trim() } : {}) }]
+      continue
+    }
     w.constraints = mergeReply(w.constraints, answersToConstraints(a.days, a.weekStart), a.weekStart)
     const prefix = tx('אילוצים לשבוע {v}:', { v: showDate(a.weekStart) })
     const kept = (w.notes ?? '').split('\n').filter((l) => l.trim() && !l.startsWith(prefix))

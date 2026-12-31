@@ -20,6 +20,21 @@ export interface ConstraintAnswer {
   device?: string
   /** Sent from the worker portal (api/_lib/routes/worker.ts): always waits for the manager (docs/specs/worker-screens.md). */
   portal?: true
+  /** A request for an absence (holiday, study, sick...) from the portal; `days` are all empty. Same waiting rules as `portal`. */
+  absence?: { kind: AbsenceKind; from: string; to: string }
+}
+
+export const ABSENCE_KINDS = ['vacation', 'study', 'reserve', 'course', 'sick'] as const
+export type AbsenceKind = (typeof ABSENCE_KINDS)[number]
+const MAX_ABSENCE_DAYS = 366
+
+/** An absence request as it will be stored: a known kind, real dates, from today or later, to not before from; null otherwise. */
+export function cleanAbsence(raw: { kind?: unknown; from?: unknown; to?: unknown }, today: string): { kind: AbsenceKind; from: string; to: string } | null {
+  const kind = ABSENCE_KINDS.find((k) => k === raw.kind)
+  if (!kind || !isDate(raw.from) || !isDate(raw.to)) return null
+  if (raw.from < today || raw.to < raw.from) return null
+  const days = (Date.parse(`${raw.to}T00:00:00Z`) - Date.parse(`${raw.from}T00:00:00Z`)) / 86_400_000
+  return days > MAX_ABSENCE_DAYS ? null : { kind, from: raw.from, to: raw.to }
 }
 
 /** The id a worker's phone keeps for the form; '' when missing or not one. */
@@ -34,7 +49,7 @@ export const phoneDigits = (s: unknown) => String(s ?? '').replace(/\D/g, '').re
 
 export const isMobileDigits = (d: string) => /^05\d{8}$/.test(d)
 
-const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
+export const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
 
 /** A Sunday, as the week's first day. */
 export const isWeekStart = (s: unknown): s is string => isDate(s) && new Date(`${s}T00:00:00Z`).getUTCDay() === 0

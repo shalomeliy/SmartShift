@@ -8,6 +8,16 @@ const answer = (workerId: string, days: string[], extra: Partial<ConstraintAnswe
 const week = (d: Record<number, string>) => Array.from({ length: 7 }, (_, i) => d[i] ?? '')
 
 describe('weekly constraints form', () => {
+  it('an accepted absence request from the portal becomes one dated absence, and leaves weekly constraints alone', () => {
+    const w = worker('a', { constraints: [{ id: 'old', when: 'weekdays', weekdays: [2] }] })
+    const req = answer('a', week({}), { absence: { kind: 'sick', from: '2026-11-16', to: '2026-11-18' }, notes: 'שפעת', weekStart: '2026-11-15' })
+    const out = applyAnswers([w], [req]).workers[0]
+    expect(out.constraints).toHaveLength(2)
+    expect(out.constraints[1]).toMatchObject({ kind: 'sick', when: 'dates', from: '2026-11-16', to: '2026-11-18', note: 'שפעת' })
+    expect(out.constraints[0]).toMatchObject({ id: 'old' })
+    expect(out.notes).toBeUndefined()
+  })
+
   it('reads the link', () => {
     expect(constraintCodeOf('/constraints/abcdefgh12')).toBe('abcdefgh12')
     expect(constraintCodeOf('/join/abcdefgh12')).toBeNull()

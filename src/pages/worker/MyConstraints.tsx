@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { tx } from '../../i18n'
 import { Field, inputClass } from '../../components/Sheet'
-import { constraintText } from '../../lib/constraints'
+import { ABSENCE_NAMES, constraintText } from '../../lib/constraints'
 import { dayAnswer, type DayChoice, type DayPart } from '../../lib/constraintForm'
 import { addDays, DAY_NAMES, showDate } from '../../lib/shifts'
 import type { Constraint } from '../../types/models'
-import { cancelPending, listConstraints, sendWeek, type MyConstraint } from '../../lib/workerPortal'
+import { cancelPending, listConstraints, sendAbsence, sendWeek, type MyConstraint } from '../../lib/workerPortal'
 
 // "האילוצים שלי" in the worker portal (docs/specs/worker-screens.md, stage 1ב): what is on my card, and next week's
 // answer. Everything I send waits for the manager ("ממתין למנהל"); nothing here reaches my card by itself.
@@ -31,6 +31,11 @@ const asConstraint = (c: MyConstraint): Constraint => ({
 })
 
 type Data = Awaited<ReturnType<typeof listConstraints>>
+const KINDS = ['vacation', 'study', 'reserve', 'course'] as const
+const todayIso = () => new Date().toLocaleDateString('sv-SE')
+const KIND_LABEL: Record<(typeof KINDS)[number], string> = { vacation: tx('חופש'), study: tx('לימודים'), reserve: tx('מילואים'), course: tx('השתלמות') }
+const absenceText = (a: { kind: keyof typeof ABSENCE_NAMES; from: string; to: string }) =>
+  a.to === a.from ? tx('{what} ב-{v}', { what: ABSENCE_NAMES[a.kind], v: showDate(a.from) }) : tx('{what} {v} עד {v2}', { what: ABSENCE_NAMES[a.kind], v: showDate(a.from), v2: showDate(a.to) })
 
 export function MyConstraints() {
   const [data, setData] = useState<Data | null>(null)
@@ -39,6 +44,11 @@ export function MyConstraints() {
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
+  const [kind, setKind] = useState<(typeof KINDS)[number]>('vacation')
+  const [from, setFrom] = useState(todayIso)
+  const [to, setTo] = useState(todayIso)
+  const [reason, setReason] = useState('')
+  const [done, setDone] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -70,6 +80,22 @@ export function MyConstraints() {
       setBusy(false)
     }
   }
+  const request = async (what: string, a: string, b: string, note: string) => {
+    setBusy(true)
+    setError(null)
+    setDone(null)
+    try {
+      await sendAbsence(what, a, b, note)
+      setDone(tx('נשלח למנהל. זה יופיע כאן כממתין עד שהוא יאשר.'))
+      setReason('')
+      await load()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sick = () => request('sick', todayIso(), to < todayIso() ? todayIso() : to, '')
   const cancel = async (id: string) => {
     try {
       await cancelPending(id)
@@ -113,6 +139,16 @@ export function MyConstraints() {
           <h2 className="font-semibold">{tx('ממתין למנהל')}</h2>
           <ul className="space-y-2">
             {data.pending.map((p) => {
+              if (p.absence)
+                return (
+                  <li key={p.id} className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                    <p className="font-medium text-amber-200">{absenceText(p.absence)}</p>
+                    {p.notes && <p className="text-amber-50">{p.notes}</p>}
+                    <button type="button" onClick={() => cancel(p.id)} className="min-h-10 rounded-lg border border-amber-500/50 px-3 text-amber-200">
+                      {tx('ביטול הבקשה')}
+                    </button>
+                  </li>
+                )
               const said = p.days.map((d, i) => (d ? tx('יום {weekday}: {v}', { weekday: DAY_NAMES[i], v: d }) : '')).filter(Boolean)
               return (
                 <li key={p.id} className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
@@ -127,6 +163,41 @@ export function MyConstraints() {
           </ul>
         </section>
       )}
+
+      <section className="space-y-3" aria-label={tx('בקשת חופש או היעדרות')}>
+        <h2 className="font-semibold">{tx('בקשת חופש או היעדרות')}</h2>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={tx('סוג')}>
+          {KINDS.map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-10 rounded-full border px-3 text-sm ${kind === k ? 'border-sky-400 bg-sky-500/15 text-sky-200' : 'border-slate-700 text-slate-300'}`}>
+              {KIND_LABEL[k]}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={tx('מתאריך')}>
+            <input type="date" value={from} min={todayIso()} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value) }} className={inputClass} />
+          </Field>
+          <Field label={tx('עד תאריך')}>
+            <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className={inputClass} />
+          </Field>
+        </div>
+        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={100} placeholder={tx('הערה, לא חובה')} aria-label={tx('הערה, לא חובה')} className={`${inputClass} py-2 text-sm`} />
+        <div className="flex gap-2">
+          <button type="button" disabled={busy || !from || !to} onClick={() => request(kind, from, to, reason)} className="min-h-12 flex-1 rounded-xl bg-sky-600 font-semibold text-white disabled:opacity-60">
+            {tx('שליחת בקשה למנהל')}
+          </button>
+          <button type="button" disabled={busy} onClick={sick} className="min-h-12 flex-1 rounded-xl border border-amber-500/60 font-semibold text-amber-200 disabled:opacity-60">
+            {tx('אני חולה')}
+          </button>
+        </div>
+        <p className="text-xs text-slate-400">{tx('"אני חולה" שולח למנהל בקשה מהיום עד התאריך שבחרת למעלה, והוא מאשר.')}</p>
+        {done && (
+          <p role="status" className="flex items-center gap-2 text-sm text-emerald-300">
+            <CheckCircle2 size={18} aria-hidden />
+            {done}
+          </p>
+        )}
+      </section>
 
       <section className="space-y-3" aria-label={tx('אילוצים לשבוע הבא')}>
         <h2 className="font-semibold">{tx('אילוצים לשבוע {v} עד {v2}', { v: showDate(week), v2: showDate(addDays(week, 6)) })}</h2>

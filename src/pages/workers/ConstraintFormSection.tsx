@@ -22,6 +22,7 @@ import { todayIso } from '../../lib/dates'
 import { authMode } from '../../lib/google/auth'
 import { whatsappLink } from '../../lib/report'
 import { addDays, dayName, showDate } from '../../lib/shifts'
+import { ABSENCE_NAMES } from '../../lib/constraints'
 import { tx } from '../../i18n'
 
 // The manager's side of the weekly constraints form: open it for a week, send the link, see who
@@ -251,12 +252,13 @@ function DisputedAnswers({ answers, names }: { answers: ConstraintAnswer[]; name
   return (
     <section className="space-y-2" aria-live="polite">
       {answers.map((a) => {
+        const absenceSaid = a.absence ? (a.absence.to === a.absence.from ? tx('{what} ב-{v}', { what: ABSENCE_NAMES[a.absence.kind], v: showDate(a.absence.from) }) : tx('{what} {v} עד {v2}', { what: ABSENCE_NAMES[a.absence.kind], v: showDate(a.absence.from), v2: showDate(a.absence.to) })) : ''
         const said = a.days.map((d, i) => (d ? tx('יום {weekday}: {v}', { weekday: dayName(addDays(a.weekStart, i)), v: d }) : '')).filter(Boolean)
         return (
           <div key={a.id} className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
             <h3 className="font-semibold text-amber-200">{a.portal ? tx('{name}: אילוצים מהפורטל', { name: names.get(a.workerId) ?? '' }) : tx('{name}: הגיעה תשובה מטלפון אחר', { name: names.get(a.workerId) ?? '' })}</h3>
-            <p>{a.portal ? tx('העובד שלח מהפורטל אילוצים לשבוע {v}. הם נכנסים לכרטיס שלו רק אחרי שתאשר.', { v: showDate(a.weekStart) }) : tx('כבר נשלחה תשובה בשם העובד מטלפון אחר. אולי מישהו מילא בשמו, ואולי הוא החליף טלפון. כדאי לבדוק איתו לפני שמקבלים.')}</p>
-            <p className="text-amber-50">{said.length ? said.join('. ') : tx('יכול לעבוד בכל הימים')}{a.notes ? `. ${a.notes}` : ''}</p>
+            <p>{a.absence ? tx('העובד ביקש מהפורטל היעדרות. היא נכנסת לכרטיס שלו רק אחרי שתאשר.') : a.portal ? tx('העובד שלח מהפורטל אילוצים לשבוע {v}. הם נכנסים לכרטיס שלו רק אחרי שתאשר.', { v: showDate(a.weekStart) }) : tx('כבר נשלחה תשובה בשם העובד מטלפון אחר. אולי מישהו מילא בשמו, ואולי הוא החליף טלפון. כדאי לבדוק איתו לפני שמקבלים.')}</p>
+            <p className="text-amber-50">{absenceSaid || (said.length ? said.join('. ') : tx('יכול לעבוד בכל הימים'))}{a.notes ? `. ${a.notes}` : ''}</p>
             <div className="flex gap-2">
               <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ id: a.id, accept: true })} className="min-h-11 flex-1 rounded-xl bg-amber-400 font-semibold text-slate-950 disabled:opacity-50">
                 {tx('לקבל את התשובה הזו')}

@@ -10,7 +10,7 @@ import { requireManager } from '../session.js'
 import { isCustomerId, readTeam, ROOT, teamKeys, teamOfFormCode } from '../team.js'
 import type { StoredWorker } from '../v1/normalize.js'
 import * as store from '../v1/store.js'
-import { cleanAnswer, type ConstraintAnswer } from '../constraintForm.js'
+import { cleanAbsence, cleanAnswer, type ConstraintAnswer } from '../constraintForm.js'
 import { readForm } from './calendar.js'
 import { makeCode, readCode, sameCode, useCode } from '../entryCode.js'
 
@@ -180,7 +180,7 @@ async function constraintsAction(env: Env, who: Who, body: Record<string, unknow
     return json({
       nextWeek,
       constraints,
-      pending: mine.map(({ answer: a }) => ({ id: a.id, weekStart: a.weekStart, days: a.days, notes: a.notes ?? '' })).sort((a, b) => a.weekStart.localeCompare(b.weekStart)),
+      pending: mine.map(({ answer: a }) => ({ id: a.id, weekStart: a.weekStart, days: a.days, notes: a.notes ?? '', absence: a.absence ?? null })).sort((a, b) => a.weekStart.localeCompare(b.weekStart)),
     })
   }
   if (body.action === 'cons-cancel') {
@@ -188,10 +188,21 @@ async function constraintsAction(env: Env, who: Who, body: Record<string, unknow
     if (found) await kv.remove(env, who.keys.consSubs, found.sealed)
     return json({ ok: true })
   }
+  if (body.action === 'cons-absence') {
+    // A holiday or "I am sick" request: it waits for the manager like everything from here (docs/specs/worker-screens.md).
+    const absence = cleanAbsence(body, today)
+    if (!absence) return json({ reason: 'bad-days' }, 400)
+    if (mine.length >= MAX_OPEN) return json({ reason: 'too-many-open' }, 429)
+    const note = typeof body.notes === 'string' ? body.notes.trim().slice(0, 200) : ''
+    const dow = new Date(`${absence.from}T00:00:00Z`).getUTCDay()
+    const answer: ConstraintAnswer = { id: randomToken(9), at: Date.now(), workerId: who.worker.id, weekStart: addDays(absence.from, -dow), days: Array(7).fill(''), ...(note ? { notes: note } : {}), disputed: true, portal: true, absence }
+    await kv.add(env, who.keys.consSubs, await seal(env.sessionKey, answer))
+    return json({ ok: true, id: answer.id })
+  }
   // cons-week: a new answer for next week replaces this worker's earlier waiting one for the same week.
   const cleaned = cleanAnswer(body)
   if (!cleaned) return json({ reason: 'bad-days' }, 400)
-  const earlier = mine.filter((o) => o.answer.weekStart === nextWeek)
+  const earlier = mine.filter((o) => o.answer.weekStart === nextWeek && !o.answer.absence)
   if (mine.length - earlier.length >= MAX_OPEN) return json({ reason: 'too-many-open' }, 429)
   const answer: ConstraintAnswer = { id: randomToken(9), at: Date.now(), workerId: who.worker.id, weekStart: nextWeek, ...cleaned, disputed: true, portal: true }
   await kv.add(env, who.keys.consSubs, await seal(env.sessionKey, answer))
@@ -276,7 +287,7 @@ export const POST = guarded(async (req: Request) => {
     return json({ ok: true, status: 'pending', firstName: worker.firstName }, 200, [await made(device)])
   }
 
-  if (body.action === 'seen' || body.action === 'subscribe' || body.action === 'leave' || body.action === 'cons-list' || body.action === 'cons-week' || body.action === 'cons-cancel') {
+  if (body.action === 'seen' || body.action === 'subscribe' || body.action === 'leave' || body.action === 'cons-list' || body.action === 'cons-week' || body.action === 'cons-absence' || body.action === 'cons-cancel') {
     if (await overLimit(env, 'wMe', clientIp(req))) return json({ reason: 'too-many' }, 429)
     const c = await check(env, req)
     if ('refuse' in c) return c.refuse
@@ -287,7 +298,7 @@ export const POST = guarded(async (req: Request) => {
       await kv.remove(env, who.keys.wConn, who.worker.id)
       return json({ ok: true }, 200, [clearCookie(WORKER_COOKIE)])
     }
-    if (body.action === 'cons-list' || body.action === 'cons-week' || body.action === 'cons-cancel') return constraintsAction(env, who, body)
+    if (body.action === 'cons-list' || body.action === 'cons-week' || body.action === 'cons-absence' || body.action === 'cons-cancel') return constraintsAction(env, who, body)
     if (body.action === 'subscribe') return json({ ok: true, token: makeFeedToken(env.sessionKey, who.teamId, who.worker.id, who.epoch) })
     const shiftId = typeof body.shiftId === 'string' ? body.shiftId.slice(0, 80) : ''
     const stamp = typeof body.stamp === 'string' ? body.stamp.slice(0, 20) : ''

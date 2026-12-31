@@ -92,9 +92,11 @@ export interface PendingWeek {
   weekStart: string
   days: string[]
   notes: string
+  absence: { kind: 'vacation' | 'study' | 'reserve' | 'course' | 'sick'; from: string; to: string } | null
 }
 export const listConstraints = () => post<{ nextWeek: string; constraints: MyConstraint[]; pending: PendingWeek[] }>({ action: 'cons-list' })
 export const sendWeek = (days: string[], notes: string) => post<{ ok: true; weekStart: string }>({ action: 'cons-week', days, notes })
+export const sendAbsence = (kind: string, from: string, to: string, notes: string) => post<{ ok: true }>({ action: 'cons-absence', kind, from, to, notes })
 export const cancelPending = (id: string) => post<{ ok: true }>({ action: 'cons-cancel', id })
 
 /** The manager's side. */

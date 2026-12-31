@@ -319,4 +319,24 @@ describe('my constraints (stage 1ב)', () => {
     await wPost({ action: 'cons-cancel', id }, dani)
     expect(queue()).toHaveLength(0)
   })
+
+  it('an absence or sick request waits for the manager, and is checked', async () => {
+    const cookie = await signedIn()
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' })
+    const later = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' })
+    expect((await wPost({ action: 'cons-absence', kind: 'vacation', from: later, to: later, notes: 'חתונה' }, cookie)).status).toBe(200)
+    expect((await wPost({ action: 'cons-absence', kind: 'sick', from: today, to: later }, cookie)).status).toBe(200)
+    expect((await wPost({ action: 'cons-absence', kind: 'sick', from: '2000-01-01', to: later }, cookie)).status).toBe(400)
+    expect((await wPost({ action: 'cons-absence', kind: 'x', from: today, to: later }, cookie)).status).toBe(400)
+    expect((await wPost({ action: 'cons-absence', kind: 'vacation', from: later, to: today }, cookie)).status).toBe(400)
+    expect((await wPost({ action: 'cons-absence', kind: 'vacation', from: today, to: '2999-01-01' }, cookie)).status).toBe(400)
+    const stored = await Promise.all(queue().map((q) => import('./crypto.js').then((c) => c.open<{ disputed?: boolean; portal?: boolean; absence?: { kind: string } }>(KEY, q))))
+    expect(stored.map((a) => a?.absence?.kind).sort()).toEqual(['sick', 'vacation'])
+    expect(stored.every((a) => a?.disputed && a.portal)).toBe(true)
+    const listed = (await (await wPost({ action: 'cons-list' }, cookie)).json()) as { pending: { absence: { kind: string } | null }[] }
+    expect(listed.pending.filter((p) => p.absence)).toHaveLength(2)
+    // A weekly answer sent afterwards does not drop the absence requests.
+    await wPost({ action: 'cons-week', days: week([1, 'לא יכול כל היום']) }, cookie)
+    expect(queue()).toHaveLength(3)
+  })
 })
