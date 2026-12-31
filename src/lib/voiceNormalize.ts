@@ -135,6 +135,25 @@ export function normalize(text: string, reader: Reader): Norm {
     out.push(ws[i])
   }
   ws = out
+  // "ביום חמישי 31.12": the weekday of that very date, said next to it (or with "עבודת יום" between), is
+  // one day, not two. A weekday that does not match the date stays, so the sentence goes to Claude.
+  for (let i = 0; i < ws.length; i++) {
+    const day = DAYS.indexOf(ws[i].replace(/^[בל]/, ''))
+    if (day < 0 || !(/^[בל]?יום$/.test(ws[i - 1] ?? '') || /^ב/.test(ws[i]))) continue
+    const from = /^[בל]?יום$/.test(ws[i - 1] ?? '') ? i - 1 : i
+    const kindAt = (at: number) => ws[at] === 'עבודת' && /^(?:יום|לילה)$/.test(ws[at + 1] ?? '')
+    const after = kindAt(i + 1) ? i + 3 : i + 1
+    const before = kindAt(from - 2) ? from - 3 : from - 1
+    const same = (at: number) => {
+      const t = ws[at] ?? ''
+      if (!/^(?:ב-?)?\d{1,2}[.-]\d{1,2}(?:[.-]\d{2,4})?$/.test(t)) return false
+      const date = r.read(t).date
+      return Boolean(date) && new Date(`${date}T00:00:00`).getDay() === day
+    }
+    if (!same(after) && !same(before)) continue
+    ws = [...ws.slice(0, from), ...ws.slice(i + 1)]
+    i = from - 1
+  }
   // "אני צריך עבודה ..." with no verb: the same as "תפתח עבודה".
   if (/(?:^| )צריך(?: |,|$)/.test(text) && ws.some((x) => /^ו?עבודה$/.test(x)) && !ws.some((x) => /^ת(?:פתח|כניס|וסיף|ייצר|יצור|רשום|קבע|שים)$/.test(x))) ws = ['תפתח', ...ws]
 

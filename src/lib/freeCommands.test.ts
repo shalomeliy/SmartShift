@@ -745,6 +745,41 @@ describe('a team with shifts by hours (smart onboarding stage 2)', () => {
   })
 })
 
+describe('the log, 2026-12-22: a weekday with its own date, "חשמלאי 1"', () => {
+  const d = () => data({ certifications: [...base.certifications.filter((c) => c.id !== 'r2'), { id: 'c1', name: 'רתך' }, { id: 'c3', name: 'חשמלאי מוסמך' }] })
+  // NOW is 2026-11-07, so 12.11 is a Thursday and 11.11 a Wednesday.
+  it('the weekday that matches the date is one day, not two', () => {
+    for (const said of [
+      'תוסיף עבודה בערד 17 ביום חמישי 12.11 עבודת יום מטפס אחד החלפת אנטנה',
+      'תוסיף עבודה בערד 17 יום חמישי עבודת יום 12/11 רתך אחד תיקון שער',
+      'תוסיף עבודה בערד 17 ב-12.11 יום חמישי עבודת יום מטפס אחד',
+    ])
+      expect(job(run(said, d())), said).toMatchObject({ date: '2026-11-12', shiftKindId: 's1', location: 'ערד 17' })
+    expect(job(run('תוסיף עבודה בערד 17 ביום רביעי 11 ל-11 עבודת יום מטפס אחד', d()))).toMatchObject({ date: '2026-11-11' })
+  })
+  it('a certification by its name without "מוסמך", with the count after it', () => {
+    const staff = (said: string) => job(run(said, d()))?.staffing.map((s) => [s.count, ...(s.certificationIds ?? [])])
+    expect(staff('תוסיף עבודה בערד 17 מחר עבודת יום חשמלאי 1 התקנת מצלמה')).toEqual([[1, 'c3']])
+    expect(staff('תוסיף עבודה בערד 17 מחר עבודת יום חשמלאי 1 ועוד אחד בדיקת לוח')).toEqual([[1, 'c3'], [1]])
+    expect(staff('תוסיף עבודה בערד 17 מחר עבודת יום חשמלאי 1 ועוד עובד אחד תחזוקה')).toEqual([[1, 'c3'], [1]])
+    expect(staff('תוסיף עבודה בערד 17 מחר עבודת יום מטפס אחד ועוד אחד החלפת אנטנה')).toEqual([[1, 'r1'], [1]])
+  })
+  it('a number that is a time or a unit is never a count, and "ועוד אחד" never replaces what was said', () => {
+    for (const tail of ['מטפס 8 בבוקר', 'מטפס 5 שעות', 'מטפס 2 ימים', 'מטפס 1 בדצמבר', 'חשמלאי 3 פאזות']) {
+      const said = `תוסיף עבודה בערד 17 מחר עבודת יום ${tail}`
+      expect(job(run(said, d()))?.staffing.some((s) => (s.count ?? 1) > 1) ?? false, said).toBe(false)
+    }
+    const staff = (said: string) => job(run(said, d()))?.staffing.map((s) => [s.count, ...(s.certificationIds ?? [])])
+    expect(staff('תוסיף עבודה בערד 17 מחר עבודת יום שני מטפסים רגע ועוד אחד')).toEqual([[2, 'r1'], [1]])
+    expect(staff('תוסיף עבודה בערד 17 מחר עבודת יום מטפס אחד ועוד 2 שעות')?.length ?? 1).toBe(1)
+    expect(staff('תוסיף עוד אחת עבודה בערד 17 מחר עבודת יום') ?? []).toEqual([])
+  })
+  it('a weekday that does not match the date, or a second date, still goes to Claude', () => {
+    for (const said of ['תוסיף עבודה בערד 17 ביום רביעי 12.11 עבודת יום', 'תוסיף עבודה בערד 17 ביום חמישי 12.11 או 13.11 עבודת יום', 'תוסיף עבודה בערד 17 ביום חמישי הבא ו-19.11 עבודת יום'])
+      expect(job(run(said, d())), said).toBeNull()
+  })
+})
+
 // Templates, layer 1 (the owner, 2026-11-30; docs/spikes/voice-templates.md): values in any order,
 // corrections inside the sentence (the last value of a kind wins), a start time, label words and filler.
 describe('templates: corrections, start time and labels in one sentence', () => {

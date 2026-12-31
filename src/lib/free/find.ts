@@ -11,6 +11,8 @@ const PART_NAMES = ['בוקר', 'צהריים', 'ערב']
 const SAME_CERT = [['מטפס', 'טפסן', 'טיפוס']]
 // A place that asks for no certification, said as it was when "כללי" was a role: "2 כללי".
 const ANY_WORKER = /^(?:כללי|כלליים)$/
+// A number before one of these is a time, a length or a month, or "עוד אחת עבודה": not a count of workers.
+const NOT_A_COUNT = /^(?:[בל]|ה)?(?:בוקר|ערב|צהריים|שעה|שעות|ימים|יום|שבוע|שבועות|פאזות|עבודה|עבודות|ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)$/
 /** True when the word is one word of a longer certification name: "מטפס" in "מנהל צוות מטפסים". */
 export const partOfLonger = (word: string, certId: string, d: AppData) => {
   const rw = words(d.certifications.find((c) => c.id === certId)?.name ?? '')
@@ -173,6 +175,12 @@ export function find(said: string, d: AppData, aliases: Record<string, string>, 
     // "2 כללי": places with no certification, only after a number.
     const before = (ws[i - 1] ?? '').replace(/^ו(?=.)/, '')
     if (ANY_WORKER.test(bare(ws[i] ?? '')) && (NUMBERS[before] || /^\d{1,2}$/.test(before))) return ['', 1]
+    // "חשמלאי" for "חשמלאי מוסמך": only the qualifier may be left out, and only when one name fits.
+    const short = names.filter((r) => {
+      const [first, ...more] = words(r.name)
+      return more.length > 0 && more.every((w) => /^מוסמ(?:ך|כת)$/.test(w)) && singular(first) === one
+    })
+    if (short.length === 1) return [short[0].id, 1]
     // "מטפסים" when the certification is called "טיפוס" or "טפסן".
     const same = SAME_CERT.find((g) => g.includes(one))
     const synonym = same && d.certifications.find((c) => words(c.name).length === 1 && same.includes(singular(c.name)))
@@ -186,7 +194,8 @@ export function find(said: string, d: AppData, aliases: Record<string, string>, 
     const before = (ws[i - 1] ?? '').replace(/^ו(?=.)/, '') // "ושני מטפסים"
     const after = ws[i + r[1]] ?? ''
     if (i > 0 && !used[i - 1] && (NUMBERS[before] || /^\d{1,2}$/.test(before))) (count = NUMBERS[before] ?? Number(before)), take(i - 1)
-    else if (NUMBERS[after] && !used[i + r[1]]) (count = NUMBERS[after]), take(i + r[1])
+    // "רתך אחד", "חשמלאי 1": the count after it. The only digit is "1": "מטפס 8 בבוקר" is not eight climbers.
+    else if ((NUMBERS[after] || (after === '1' && !NOT_A_COUNT.test(ws[i + r[1] + 1] ?? ''))) && !used[i + r[1]]) (count = NUMBERS[after] ?? 1), take(i + r[1])
     out.staffing.push(r[0] ? { count, certId: r[0] } : { count })
     take(i, r[1])
   }
@@ -194,6 +203,17 @@ export function find(said: string, d: AppData, aliases: Record<string, string>, 
     if (used[i]) continue
     const r = certAt(i)
     if (r) addCert(i, r)
+  }
+  // "ועוד אחד", "ועוד עובד אחד": places anyone fills, on top of the certified ones. ("עוד" alone is filler,
+  // so without this the place was silently dropped.) Only next to certified places: alone ("רגע ועוד אחד",
+  // an answer "לילה ועוד אחד") it would read as the whole staffing and replace what was said before.
+  for (let i = 0; out.staffing.some((s) => s.certId) && i < ws.length; i++) {
+    if (used[i] || !/^ו?עוד$/.test(ws[i])) continue
+    const at = /^עובד(?:ים)?$/.test(ws[i + 1] ?? '') ? i + 2 : i + 1
+    const count = NUMBERS[ws[at] ?? ''] ?? (/^[1-9]$/.test(ws[at] ?? '') ? Number(ws[at]) : 0)
+    if (!count || used[at] || NOT_A_COUNT.test(ws[at + 1] ?? '')) continue
+    out.staffing.push({ count })
+    take(i, at - i + 1)
   }
   // A known job type as the description.
   for (const j of d.jobTypes) {
